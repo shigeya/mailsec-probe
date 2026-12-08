@@ -6,6 +6,42 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 Earlier releases are described in their
 [GitHub release notes](https://github.com/shigeya/mailsec-probe/releases).
 
+## [Unreleased]
+
+### Added
+
+- `--dnssec-cut-discovery label|signer` (default `label`, as before).
+  `signer` passes dnsdata-go's `WithCutDiscovery(CutBySigner)`: the
+  verifier takes the zone that signed the answer from its RRSIG and asks
+  for the DS at the zone cuts only, not at every label. The verdict is
+  the same. When the answer is unsigned (an insecure domain, among
+  others) it falls back to the label walk, and the DNSSEC reasons say so
+  (`zone cuts: signer discovery fell back to the label walk (unsigned)`).
+- New fields in the DNSSEC feature's `details` (validate mode; each
+  omitted when empty):
+  - `reason_code`: dnsdata-go's machine-readable cause of an Insecure or
+    Bogus verdict (`no-ds`, `opt-out`, `ds-unsupported`, `ds-mismatch`,
+    `sig-expired`, …), which was only in the reason text before.
+  - `cut_discovery`: `label` or `signer`.
+  - `cut_fallback`: why signer discovery fell back to the label walk,
+    once per fallback (`unsigned`, `signer-mismatch`,
+    `signer-not-ancestor`, `ds-chain`, `depth`).
+  - `queries` and `cache_hits`: the verifier's lookups for the domain
+    that went to the resolver, and those answered from the verifier
+    cache.
+
+### Changed
+
+- With `--dns-server host[:port]`, the verifier's UDP queries use
+  dnsdata-go's schedule: each attempt waits 2 s, up to three attempts
+  per server, then TCP on truncation. Before, each attempt waited
+  `--timeout` (10 s by default), so after one lost datagram the next
+  was sent 10 s later. The per-domain deadline (twice `--timeout`) still
+  bounds the whole query. DoH is unchanged.
+- The DNSSEC probe builds a verifier per domain, so the step counts
+  above are the domain's own; the verifier cache is still shared by the
+  whole run (`--no-dnssec-cache` turns it off).
+
 ## [0.7.0] — 2026-12-08
 
 The DNSSEC verifier moves from dnsdata-go v0.6.0 (the version in

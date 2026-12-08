@@ -131,6 +131,7 @@ The YAML format mirrors `rules/dkim_selectors.yaml`.
     --ehlo-name string              EHLO name used during --active probes (default "mailsec-probe.local")
     --dnssec-mode string            DNSSEC strategy: ad-only|validate (default "validate")
     --dnssec-doh-provider strings   DoH provider URL (repeatable; overrides the built-in Cloudflare/Google/Quad9 list. Ignored when --dns-server is a DoH URL)
+    --dnssec-cut-discovery string   how --dnssec-mode validate finds zone cuts: label (ask for DS at every label) or signer (follow RRSIG signer names, ask for DS at the cuts only) (default "label")
     --no-dnssec-cache               disable the in-memory verifier cache (root/TLD DNSKEY/DS reuse across a batch run)
     --timeout duration              per-domain observation timeout  (default 10s)
     --concurrency int               max parallel domains  (default 8)
@@ -267,7 +268,10 @@ So:
   DoH list for all probes.)
 - **Split-horizon DNS / internal mirror / air-gapped lab:** pass a
   classic `host[:port]` to `--dns-server`. UDP/TCP is used and no DoH
-  provider is consulted.
+  provider is consulted. The DNSSEC verifier's queries keep
+  `dnsdata-go`'s UDP schedule: each datagram waits 2 s for a reply and
+  is sent up to three times, then TCP is tried on truncation; the
+  per-domain `--timeout` bounds the whole query.
 - **Custom DoH URL** (lab proxy, corporate DoH endpoint): pass it as
   `--dns-server https://…`. In this case `--dnssec-doh-provider` is
   ignored — the verifier piggybacks on the same URL.

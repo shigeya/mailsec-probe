@@ -13,10 +13,7 @@ package dnssec
 
 import (
 	"context"
-	"fmt"
 
-	"github.com/shigeya/dnsdata-go/types"
-	"github.com/shigeya/dnsdata-go/verifier"
 	"github.com/shigeya/mailsec-probe/internal/probe/dnsclient"
 	"github.com/shigeya/mailsec-probe/internal/signals"
 )
@@ -45,17 +42,24 @@ type Probe struct {
 	// when the zero value is used.
 	Mode Mode
 
-	// V is the chain validator used in ModeValidate. Ignored in
-	// ModeADOnly; required (non-nil) when Mode is ModeValidate.
-	V *verifier.Verifier
+	// NewValidator builds the chain validator for one domain in
+	// ModeValidate, handing it the function that counts its steps.
+	// Ignored in ModeADOnly; required (non-nil) when Mode is
+	// ModeValidate.
+	NewValidator NewValidatorFunc
+
+	// CutDiscovery names how the validator finds zone cuts
+	// (CutDiscoveryLabel or CutDiscoverySigner), reported in Details.
+	CutDiscovery string
 }
 
 // New constructs a ModeADOnly probe (legacy entry point).
 func New(d dnsclient.Client) *Probe { return &Probe{DNS: d, Mode: ModeADOnly} }
 
-// NewWithVerifier constructs a ModeValidate probe.
-func NewWithVerifier(d dnsclient.Client, v *verifier.Verifier) *Probe {
-	return &Probe{DNS: d, Mode: ModeValidate, V: v}
+// NewValidating constructs a ModeValidate probe. newValidator is called
+// once per domain; cutDiscovery is the mode it was built with.
+func NewValidating(d dnsclient.Client, newValidator NewValidatorFunc, cutDiscovery string) *Probe {
+	return &Probe{DNS: d, Mode: ModeValidate, NewValidator: newValidator, CutDiscovery: cutDiscovery}
 }
 
 // Name returns the feature name.
@@ -79,6 +83,18 @@ type Details struct {
 	BogusAt        string `json:"bogus_at,omitempty"`
 	BogusReason    string `json:"bogus_reason,omitempty"`
 	NegativeReason string `json:"negative_reason,omitempty"`
+	// ReasonCode is dnsdata-go's machine-readable cause of an Insecure
+	// or Bogus verdict (no-ds, opt-out, ds-unsupported, sig-expired, …).
+	ReasonCode string `json:"reason_code,omitempty"`
+	// CutDiscovery is how the zone cuts were found: label or signer.
+	CutDiscovery string `json:"cut_discovery,omitempty"`
+	// CutFallback lists why signer discovery fell back to the label
+	// walk, once per fallback (unsigned, signer-mismatch, …).
+	CutFallback []string `json:"cut_fallback,omitempty"`
+	// Queries and CacheHits count the validator's lookups that went to
+	// the resolver and those answered from the verifier cache.
+	Queries   int `json:"queries,omitempty"`
+	CacheHits int `json:"cache_hits,omitempty"`
 }
 
 // Summary returns a short human description (used by the human formatter).
@@ -178,104 +194,6 @@ func (p *Probe) runADOnly(ctx context.Context, domain string) signals.Feature {
 		return signals.Feature{
 			Name: name, Status: signals.StatusAbsent, Confidence: 0.8,
 			Reasons: []string{"no DS in parent and no AD bit on TXT"},
-			Details: d, Signals: sigs,
-		}
-	}
-}
-
-// runValidate performs chain validation via dnsdata-go.
-func (p *Probe) runValidate(ctx context.Context, domain string) signals.Feature {
-	if p.V == nil {
-		return signals.Feature{
-			Name:       name,
-			Status:     signals.StatusUnknown,
-			Confidence: 0,
-			Reasons:    []string{"validate mode selected but no Verifier configured"},
-			Details:    Details{},
-		}
-	}
-
-	qname := domain
-	if len(qname) == 0 || qname[len(qname)-1] != '.' {
-		qname += "."
-	}
-	r, err := p.V.Validate(ctx, qname, types.TypeTXT)
-
-	sig := signals.Signal{
-		Source: signals.SourceDNSTxt,
-		Target: domain,
-		OK:     err == nil,
-		Meta:   map[string]string{"mode": string(ModeValidate)},
-	}
-	if err != nil {
-		sig.Err = err.Error()
-	}
-	if r != nil {
-		sig.Meta["verdict"] = r.Verdict.String()
-	}
-	sigs := []signals.Signal{sig}
-
-	if err != nil || r == nil {
-		errMsg := "validation error"
-		if err != nil {
-			errMsg = err.Error()
-		}
-		return signals.Feature{
-			Name:       name,
-			Status:     signals.StatusUnknown,
-			Confidence: 0,
-			Reasons:    []string{fmt.Sprintf("chain validation failed: %s", errMsg)},
-			Details:    Details{Verdict: "indeterminate"},
-			Signals:    sigs,
-		}
-	}
-
-	d := Details{
-		Verdict:        r.Verdict.String(),
-		InsecureAt:     r.InsecureAt,
-		InsecureReason: r.InsecureReason,
-		BogusAt:        r.BogusAt,
-		BogusReason:    r.BogusReason,
-		NegativeReason: r.NegativeReason,
-	}
-
-	switch r.Verdict {
-	case verifier.VerdictSecure, verifier.VerdictSecureNoData, verifier.VerdictSecureNXDomain:
-		return signals.Feature{
-			Name: name, Status: signals.StatusPresent, Confidence: 0.95,
-			Reasons: []string{"DNSSEC chain validated from root"},
-			Details: d, Signals: sigs,
-		}
-	case verifier.VerdictInsecure:
-		reason := "insecure delegation"
-		if r.InsecureAt != "" {
-			reason = fmt.Sprintf("insecure delegation at %s", r.InsecureAt)
-		}
-		if r.InsecureReason != "" {
-			reason += " (" + r.InsecureReason + ")"
-		}
-		return signals.Feature{
-			Name: name, Status: signals.StatusAbsent, Confidence: 0.9,
-			Reasons: []string{reason},
-			Details: d, Signals: sigs,
-		}
-	case verifier.VerdictBogus:
-		reason := "BOGUS"
-		if r.BogusAt != "" {
-			reason = fmt.Sprintf("BOGUS at %s", r.BogusAt)
-		}
-		if r.BogusReason != "" {
-			reason += ": " + r.BogusReason
-		}
-		return signals.Feature{
-			Name: name, Status: signals.StatusMisconfigured, Confidence: 0.95,
-			Reasons: []string{reason},
-			Details: d, Signals: sigs,
-		}
-	default:
-		return signals.Feature{
-			Name: name, Status: signals.StatusUnknown, Confidence: 0,
-			Reasons: []string{"DNSSEC verdict indeterminate"},
 			Details: d, Signals: sigs,
 		}
 	}

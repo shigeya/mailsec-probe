@@ -88,6 +88,7 @@ type rootOpts struct {
 	verbose            int
 	dnssecMode         string
 	dnssecDOHProviders []string
+	dnssecCutDiscovery string
 	noDNSSECCache      bool
 }
 
@@ -101,6 +102,8 @@ func newRoot() *cobra.Command {
 		smtpTimeout: 10 * time.Second,
 		ehloName:    "mailsec-probe.local",
 		dnssecMode:  string(dnssec.ModeValidate),
+
+		dnssecCutDiscovery: dnssec.CutDiscoveryLabel,
 	}
 
 	cmd := &cobra.Command{
@@ -138,6 +141,7 @@ func newRoot() *cobra.Command {
 	pf.CountVarP(&opts.verbose, "verbose", "v", "increase verbosity (-v info, -vv debug)")
 	pf.StringVar(&opts.dnssecMode, "dnssec-mode", opts.dnssecMode, "DNSSEC strategy: ad-only|validate")
 	pf.StringSliceVar(&opts.dnssecDOHProviders, "dnssec-doh-provider", nil, "DoH provider URL for --dnssec-mode validate (repeatable; default: Cloudflare, Google, Quad9)")
+	pf.StringVar(&opts.dnssecCutDiscovery, "dnssec-cut-discovery", opts.dnssecCutDiscovery, "how --dnssec-mode validate finds zone cuts: label (ask for DS at every label) or signer (follow RRSIG signer names, ask for DS at the cuts only)")
 	pf.BoolVar(&opts.noDNSSECCache, "no-dnssec-cache", false, "disable the in-memory verifier cache (root/TLD DNSKEY/DS reuse). Useful for cold-path measurement or to defeat caching across batch runs")
 
 	return cmd
@@ -286,10 +290,10 @@ func buildTransports(opts *rootOpts) (dnsclient.Client, verifier.Resolver, error
 	if err != nil {
 		return nil, nil, fmt.Errorf("init DNS client: %w", err)
 	}
-	c := auth.NewClient(
-		auth.WithServers(opts.dnsServer),
-		auth.WithTimeout(opts.timeout),
-	)
+	// The auth client keeps its own UDP schedule (each attempt waits
+	// auth.DefaultTimeout, auth.DefaultUDPAttempts attempts per server);
+	// the per-domain context deadline bounds the whole query.
+	c := auth.NewClient(auth.WithServers(opts.dnsServer))
 	return dnsCli, verifier.ResolverFunc(c.Resolve), nil
 }
 
@@ -379,32 +383,46 @@ func buildDNSSECProbe(dnsCli dnsclient.Client, vresolver verifier.Resolver, opts
 	case dnssec.ModeADOnly, "":
 		return dnssec.New(dnsCli), nil
 	case dnssec.ModeValidate:
-		v, err := buildVerifier(vresolver, opts)
+		cuts, err := dnssec.ParseCutDiscovery(opts.dnssecCutDiscovery)
 		if err != nil {
+			return nil, fmt.Errorf("--dnssec-cut-discovery: %w", err)
+		}
+		newValidator := buildVerifier(vresolver, cuts, opts)
+		if _, err := newValidator(nil); err != nil {
 			return nil, fmt.Errorf("build DNSSEC verifier: %w", err)
 		}
-		return dnssec.NewWithVerifier(dnsCli, v), nil
+		return dnssec.NewValidating(dnsCli, newValidator, opts.dnssecCutDiscovery), nil
 	default:
 		return nil, fmt.Errorf("--dnssec-mode: unknown value %q (want ad-only|validate)", opts.dnssecMode)
 	}
 }
 
-// buildVerifier wraps a pre-constructed [verifier.Resolver] (built by
-// [buildTransports]) into a [verifier.Verifier].
+// buildVerifier returns the function the DNSSEC probe calls once per
+// domain to get a [verifier.Verifier] over a pre-constructed
+// [verifier.Resolver] (built by [buildTransports]), finding zone cuts
+// as cuts says and handing its steps to the probe's counter. A
+// Verifier is cheap to build; one per domain keeps the step counts of
+// domains validated in parallel apart.
 //
-// An in-memory verifier cache is attached by default: it makes
-// --input batch runs reuse the root and TLD DNSKEY / DS rrsets across
-// every domain, and has no observable effect on single-domain runs
-// beyond a negligible Map allocation. The cache lifetime is the
-// lifetime of the Verifier (one CLI invocation); nothing persists to
-// disk. Pass --no-dnssec-cache to opt out (e.g. to measure cold-path
-// behaviour or to ensure each domain re-walks the full chain).
-func buildVerifier(resolver verifier.Resolver, opts *rootOpts) (*verifier.Verifier, error) {
-	vopts := []verifier.Option{verifier.WithResolver(resolver)}
-	if !opts.noDNSSECCache {
-		vopts = append(vopts, verifier.WithCache(verifier.NewMemoryCache()))
+// An in-memory verifier cache is shared by all of them by default: it
+// makes --input batch runs reuse the root and TLD DNSKEY / DS rrsets
+// across every domain, and has no observable effect on single-domain
+// runs beyond a negligible Map allocation. The cache lives for one CLI
+// invocation; nothing persists to disk. Pass --no-dnssec-cache to opt
+// out (e.g. to measure cold-path behaviour or to ensure each domain
+// re-walks the full chain).
+func buildVerifier(resolver verifier.Resolver, cuts verifier.CutDiscovery, opts *rootOpts) dnssec.NewValidatorFunc {
+	base := []verifier.Option{
+		verifier.WithResolver(resolver),
+		verifier.WithCutDiscovery(cuts),
 	}
-	return verifier.NewVerifier(vopts...)
+	if !opts.noDNSSECCache {
+		base = append(base, verifier.WithCache(verifier.NewMemoryCache()))
+	}
+	return func(onStep func(verifier.StepEvent)) (dnssec.Validator, error) {
+		vopts := append(append([]verifier.Option{}, base...), verifier.WithStepHandler(onStep))
+		return verifier.NewVerifier(vopts...)
+	}
 }
 
 // skippedDKIMProbe is the stub used when --no-dkim is set. It emits a
