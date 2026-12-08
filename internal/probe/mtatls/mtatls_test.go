@@ -241,12 +241,18 @@ func TestMatchTLSA_AllMatchingTypes(t *testing.T) {
 		},
 		{
 			name: "sha256 spki match",
-			rec:  func() dnsclient.TLSARecord { h := sha256.Sum256(cert.RawSubjectPublicKeyInfo); return dnsclient.TLSARecord{Selector: 1, MatchingType: 1, Data: h[:]} }(),
+			rec: func() dnsclient.TLSARecord {
+				h := sha256.Sum256(cert.RawSubjectPublicKeyInfo)
+				return dnsclient.TLSARecord{Selector: 1, MatchingType: 1, Data: h[:]}
+			}(),
 			want: true,
 		},
 		{
 			name: "sha512 spki match",
-			rec:  func() dnsclient.TLSARecord { h := sha512.Sum512(cert.RawSubjectPublicKeyInfo); return dnsclient.TLSARecord{Selector: 1, MatchingType: 2, Data: h[:]} }(),
+			rec: func() dnsclient.TLSARecord {
+				h := sha512.Sum512(cert.RawSubjectPublicKeyInfo)
+				return dnsclient.TLSARecord{Selector: 1, MatchingType: 2, Data: h[:]}
+			}(),
 			want: true,
 		},
 		{

@@ -20,10 +20,10 @@ const (
 	featureSTARTTLS = "starttls"
 	featureDANE     = "dane"
 
-	defaultPort        = 25
+	defaultPort         = 25
 	defaultPerMXTimeout = 10 * time.Second
-	defaultConcurrency = 4
-	defaultEHLOName    = "mailsec-probe.local"
+	defaultConcurrency  = 4
+	defaultEHLOName     = "mailsec-probe.local"
 )
 
 // Probe runs the active SMTP/TLS observation against a domain's MX hosts.
@@ -63,20 +63,20 @@ type STARTTLSDetails struct {
 
 // MXSummary collapses MXProbeResult to the fields useful in reports.
 type MXSummary struct {
-	Host               string `json:"host"`
-	STARTTLSAdvertised bool   `json:"starttls_advertised"`
-	STARTTLSAccepted   bool   `json:"starttls_accepted"`
-	TLSVersion         string `json:"tls_version,omitempty"`
-	LeafSubject        string `json:"leaf_subject,omitempty"`
-	LeafIssuer         string `json:"leaf_issuer,omitempty"`
+	Host               string   `json:"host"`
+	STARTTLSAdvertised bool     `json:"starttls_advertised"`
+	STARTTLSAccepted   bool     `json:"starttls_accepted"`
+	TLSVersion         string   `json:"tls_version,omitempty"`
+	LeafSubject        string   `json:"leaf_subject,omitempty"`
+	LeafIssuer         string   `json:"leaf_issuer,omitempty"`
 	LeafSANs           []string `json:"leaf_sans,omitempty"`
-	NotBefore          string `json:"not_before,omitempty"`
-	NotAfter           string `json:"not_after,omitempty"`
-	PKIXValid          bool   `json:"pkix_valid"`
-	PKIXErr            string `json:"pkix_err,omitempty"`
-	ConnectErr         string `json:"connect_err,omitempty"`
-	TLSErr             string `json:"tls_err,omitempty"`
-	DurationMs         int64  `json:"duration_ms"`
+	NotBefore          string   `json:"not_before,omitempty"`
+	NotAfter           string   `json:"not_after,omitempty"`
+	PKIXValid          bool     `json:"pkix_valid"`
+	PKIXErr            string   `json:"pkix_err,omitempty"`
+	ConnectErr         string   `json:"connect_err,omitempty"`
+	TLSErr             string   `json:"tls_err,omitempty"`
+	DurationMs         int64    `json:"duration_ms"`
 }
 
 // Summary returns a one-line human description for the STARTTLS feature.
@@ -113,20 +113,20 @@ type DANEDetails struct {
 
 // DANEMXResult records the per-MX DANE outcome.
 type DANEMXResult struct {
-	Host        string       `json:"host"`
-	Target      string       `json:"target"` // _25._tcp.<host>
-	NumRecords  int          `json:"num_records"`
-	Matched     bool         `json:"matched"`
-	MatchedRR   string       `json:"matched_record,omitempty"`
-	Records     []TLSAEntry  `json:"records,omitempty"`
-	LookupErr   string       `json:"lookup_err,omitempty"`
+	Host       string      `json:"host"`
+	Target     string      `json:"target"` // _25._tcp.<host>
+	NumRecords int         `json:"num_records"`
+	Matched    bool        `json:"matched"`
+	MatchedRR  string      `json:"matched_record,omitempty"`
+	Records    []TLSAEntry `json:"records,omitempty"`
+	LookupErr  string      `json:"lookup_err,omitempty"`
 }
 
 // TLSAEntry is one TLSA record's human-readable triple.
 type TLSAEntry struct {
-	Usage        uint8  `json:"usage"`
-	Selector     uint8  `json:"selector"`
-	MatchingType uint8  `json:"matching_type"`
+	Usage        uint8 `json:"usage"`
+	Selector     uint8 `json:"selector"`
+	MatchingType uint8 `json:"matching_type"`
 }
 
 // Summary returns a one-line human description for the DANE feature.

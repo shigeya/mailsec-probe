@@ -91,7 +91,7 @@ func TestRunner_FullyConfiguredGolden(t *testing.T) {
 	// MTA-STS HTTPS half
 	httpStub := stubHTTP{
 		status: http.StatusOK,
-		body: "version: STSv1\nmode: enforce\nmx: mx1.example.test\nmx: mx2.example.test\nmax_age: 604800\n",
+		body:   "version: STSv1\nmode: enforce\nmx: mx1.example.test\nmx: mx2.example.test\nmax_age: 604800\n",
 	}
 
 	dkimProbe, err := dkim.New(m, nil, false)

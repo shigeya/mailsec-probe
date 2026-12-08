@@ -103,11 +103,11 @@ func TestRun_RedirectMechanism(t *testing.T) {
 
 func TestIsSPF(t *testing.T) {
 	cases := map[string]bool{
-		"v=spf1":                  true,
-		"v=spf1 -all":             true,
-		"V=SPF1 ~all":             true,
-		"v=spf1foo":               false,
-		"":                        false,
+		"v=spf1":                   true,
+		"v=spf1 -all":              true,
+		"V=SPF1 ~all":              true,
+		"v=spf1foo":                false,
+		"":                         false,
 		"google-site-verification": false,
 	}
 	for in, want := range cases {

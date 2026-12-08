@@ -119,4 +119,3 @@ func TestIntegration_ExampleCom_NullMXAndRevokedDKIM(t *testing.T) {
 		}
 	}
 }
-

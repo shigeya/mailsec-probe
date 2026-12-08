@@ -10,8 +10,8 @@ import (
 	"strings"
 	"sync"
 
-	"gopkg.in/yaml.v3"
 	"golang.org/x/sync/errgroup"
+	"gopkg.in/yaml.v3"
 
 	"github.com/shigeya/mailsec-probe/internal/probe/dnsclient"
 	"github.com/shigeya/mailsec-probe/internal/probe/txttag"
@@ -32,12 +32,12 @@ const defaultConcurrency = 11
 // Probe observes DKIM with a fixed selector set, optionally augmented
 // by SPF-driven inference when EnableInference is true.
 type Probe struct {
-	DNS              dnsclient.Client
-	Selectors        []string
-	InferenceRules   []InferenceRule
-	EnableInference  bool
-	Concurrency      int
-	IncludeRaw       bool
+	DNS             dnsclient.Client
+	Selectors       []string
+	InferenceRules  []InferenceRule
+	EnableInference bool
+	Concurrency     int
+	IncludeRaw      bool
 }
 
 // LoadSelectors parses a YAML document of the form:

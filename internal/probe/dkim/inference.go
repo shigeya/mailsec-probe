@@ -109,4 +109,3 @@ func inferSelectorsFromSPF(ctx context.Context, dc dnsclient.Client, domain stri
 	}
 	return add
 }
-

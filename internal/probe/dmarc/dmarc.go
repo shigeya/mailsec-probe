@@ -17,10 +17,10 @@ const name = "dmarc"
 
 // Probe observes DMARC.
 type Probe struct {
-	DNS              dnsclient.Client
-	HTTP             httpfetcher.Fetcher // optional; nil disables rua reachability
-	EnableRUACheck   bool                // perform HEAD against https:// rua endpoints
-	IncludeRaw       bool
+	DNS            dnsclient.Client
+	HTTP           httpfetcher.Fetcher // optional; nil disables rua reachability
+	EnableRUACheck bool                // perform HEAD against https:// rua endpoints
+	IncludeRaw     bool
 }
 
 // New constructs a Probe. RUA reachability checking is enabled by
@@ -39,15 +39,15 @@ func (*Probe) Name() string { return name }
 
 // Details is the structured DMARC detail payload.
 type Details struct {
-	Policy           string         `json:"policy,omitempty"`            // p=
-	SubdomainPolicy  string         `json:"subdomain_policy,omitempty"`  // sp=
-	Percent          string         `json:"percent,omitempty"`           // pct=
-	AggregateReports string         `json:"aggregate_reports,omitempty"` // rua=
-	FailureReports   string         `json:"failure_reports,omitempty"`   // ruf=
-	ASPF             string         `json:"aspf,omitempty"`              // aspf= (strict/relaxed)
-	ADKIM            string         `json:"adkim,omitempty"`             // adkim=
-	RUAEndpoints     []RUAEndpoint  `json:"rua_endpoints,omitempty"`     // per-URI reachability
-	Raw              string         `json:"raw,omitempty"`
+	Policy           string        `json:"policy,omitempty"`            // p=
+	SubdomainPolicy  string        `json:"subdomain_policy,omitempty"`  // sp=
+	Percent          string        `json:"percent,omitempty"`           // pct=
+	AggregateReports string        `json:"aggregate_reports,omitempty"` // rua=
+	FailureReports   string        `json:"failure_reports,omitempty"`   // ruf=
+	ASPF             string        `json:"aspf,omitempty"`              // aspf= (strict/relaxed)
+	ADKIM            string        `json:"adkim,omitempty"`             // adkim=
+	RUAEndpoints     []RUAEndpoint `json:"rua_endpoints,omitempty"`     // per-URI reachability
+	Raw              string        `json:"raw,omitempty"`
 }
 
 // RUAEndpoint is one parsed rua= URI plus reachability data when known.
@@ -223,4 +223,3 @@ func schemeOf(uri string) string {
 		return "other"
 	}
 }
-

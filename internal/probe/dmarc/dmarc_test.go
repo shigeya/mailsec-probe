@@ -43,8 +43,10 @@ type stubFetcher struct {
 	err    error
 }
 
-func (s stubFetcher) Get(_ context.Context, _ string) (int, string, error) { return s.status, "", s.err }
-func (s stubFetcher) Head(_ context.Context, _ string) (int, error)        { return s.status, s.err }
+func (s stubFetcher) Get(_ context.Context, _ string) (int, string, error) {
+	return s.status, "", s.err
+}
+func (s stubFetcher) Head(_ context.Context, _ string) (int, error) { return s.status, s.err }
 
 func TestRun_RUAReachable_HTTPS(t *testing.T) {
 	m := dnsclient.NewMock()

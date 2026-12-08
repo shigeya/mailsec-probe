@@ -65,18 +65,18 @@ type Details struct {
 		ID  string `json:"id,omitempty"`
 		Raw string `json:"raw,omitempty"`
 	} `json:"dns_record"`
-	HTTPStatus int       `json:"http_status,omitempty"`
-	Policy     Policy    `json:"policy,omitempty"`
-	MXMatch    *MXMatch  `json:"mx_match,omitempty"`
+	HTTPStatus int      `json:"http_status,omitempty"`
+	Policy     Policy   `json:"policy,omitempty"`
+	MXMatch    *MXMatch `json:"mx_match,omitempty"`
 }
 
 // MXMatch summarises the per-host comparison of real MX records
 // against the patterns advertised in the MTA-STS policy.
 type MXMatch struct {
-	Checked       bool     `json:"checked"`
-	AllMatched    bool     `json:"all_matched"`
-	Hosts         []string `json:"hosts,omitempty"`
-	Unmatched     []string `json:"unmatched,omitempty"`
+	Checked        bool     `json:"checked"`
+	AllMatched     bool     `json:"all_matched"`
+	Hosts          []string `json:"hosts,omitempty"`
+	Unmatched      []string `json:"unmatched,omitempty"`
 	PolicyPatterns []string `json:"policy_patterns,omitempty"`
 }
 
