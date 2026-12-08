@@ -342,10 +342,13 @@ the upstream operators rotating records.
 
 ## Phase
 
-Currently **Phase 3.0** (v0.7.0). The v0.7.0 release moves the DNSSEC
-verifier to [`dnsdata-go`](https://github.com/shigeya/dnsdata-go)
-v0.19.0, with its verdict fixes (see [CHANGELOG.md](CHANGELOG.md)); the
-flags and the output format are unchanged.
+Currently **Phase 3.0** (v0.8.0). The v0.8.0 release adds
+`--dnssec-cut-discovery label|signer`, and the DNSSEC feature's details
+carry `reason_code` (why a delegation is insecure or bogus, e.g.
+`opt-out`), `cut_discovery`, `cut_fallback` and the verifier's
+`queries` / `cache_hits` for the domain. The v0.7.0 release moved the
+DNSSEC verifier to [`dnsdata-go`](https://github.com/shigeya/dnsdata-go)
+v0.19.0, with its verdict fixes. See [CHANGELOG.md](CHANGELOG.md).
 
 Highlights of the v0.6.0 release:
 

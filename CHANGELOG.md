@@ -6,7 +6,13 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 Earlier releases are described in their
 [GitHub release notes](https://github.com/shigeya/mailsec-probe/releases).
 
-## [Unreleased]
+## [0.8.0] — 2026-12-08
+
+The DNSSEC verifier can find zone cuts from the RRSIG signer names, and
+the DNSSEC feature reports why a delegation is insecure or bogus as a
+field. The JSON output gains fields in the DNSSEC details; none is
+removed or renamed. With `--dns-server host[:port]` the verifier's UDP
+queries wait less per attempt.
 
 ### Added
 
