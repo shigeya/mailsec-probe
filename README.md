@@ -338,7 +338,12 @@ the upstream operators rotating records.
 
 ## Phase
 
-Currently **Phase 3.0** (v0.6.0). Highlights of the v0.6.0 release:
+Currently **Phase 3.0** (v0.7.0). The v0.7.0 release moves the DNSSEC
+verifier to [`dnsdata-go`](https://github.com/shigeya/dnsdata-go)
+v0.19.0, with its verdict fixes (see [CHANGELOG.md](CHANGELOG.md)); the
+flags and the output format are unchanged.
+
+Highlights of the v0.6.0 release:
 
 - **DoH default transport** — every probe (SPF/DMARC/DKIM/MX/MTA-STS/
   TLS-RPT/BIMI/DNSSEC) now flows over DoH by default, sharing one
