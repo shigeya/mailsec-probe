@@ -301,7 +301,7 @@ example.jp
 | **1.5** | ✅ implemented | SPF → DKIM selector inference (`--no-spf-inference` to disable), DMARC `rua=` HTTPS HEAD reachability (`--no-rua-check`), consistency between MTA-STS policy `mx:` patterns and the actual MX |
 | **2.0** | ✅ implemented | `--active`: SMTP STARTTLS / certificate observation / PKIX verification / DANE/TLSA matching (Usage 3 = DANE-EE is strict; Usage 0/2 is observe-only) |
 | **2.5** | ✅ implemented | `--input <file>` batch mode (`-` for stdin), `--output tsv`, `--stats` cross-domain aggregation, ANSI color output (`--color auto\|always\|never`) |
-| **3.0** | ✅ implemented | DNSSEC chain validation via `github.com/shigeya/dnsdata-go` (`go.mod` pins the version; v0.19.0 at the time of writing). Default is `--dnssec-mode validate` (chain validation); the Phase 1.0 AD-bit-only mode survives as `--dnssec-mode ad-only`. See §16 |
+| **3.0** | ✅ implemented | DNSSEC chain validation via `github.com/shigeya/dnsdata-go` (`go.mod` pins the version; v0.21.0 at the time of writing). Default is `--dnssec-mode validate` (chain validation); the Phase 1.0 AD-bit-only mode survives as `--dnssec-mode ad-only`. See §16 |
 | **3.x** | candidates | See §17 below |
 
 ### Findings from Phase 1.5
@@ -395,7 +395,7 @@ together.
 
 13. A pluggable cache layer (`WithCache(c Cache)`) so root/TLD DNSKEY can be reused across a batch run
 14. Streamable verification steps (`WithStepHandler(func(StepEvent))`) for verbose logging; events are delivered synchronously on the calling goroutine and never after `Validate` returns
-14a. Zone cuts can be found from the RRSIG signer names (`WithCutDiscovery(CutBySigner)`; the default `CutByLabel` asks for the DS at every label), so that the DS is asked for at the zone cuts only; the verdict and `Result.Chain` are the same as with the label walk, and a fallback to it is reported as a `cut-fallback` step (dnsdata-go v0.19.0)
+14a. Zone cuts can be found from the RRSIG signer names (`WithCutDiscovery(CutBySigner)`; the default `CutByLabel` asks for the DS at every label), so that the DS is asked for at the zone cuts only; the verdict and `Result.Chain` are the same as with the label walk (but for the two kinds of query the documentation of `CutBySigner` names; the TXT queries mailsec-probe validates are not among them), and a fallback to it is reported as a `cut-fallback` step (dnsdata-go v0.19.0)
 15. RR types accepted as `uint16` (compatible with miekg/dns)
 16. Memory efficiency acceptable when validating 100 domains in parallel
 
