@@ -6,6 +6,47 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 Earlier releases are described in their
 [GitHub release notes](https://github.com/shigeya/mailsec-probe/releases).
 
+## [0.8.1] — 2026-12-26
+
+A security release: dnsdata-go moves from v0.19.0 to v0.21.0, which fixes
+flaws in its DNSSEC validation. The flags and the output format are
+unchanged; some domains can get a different DNSSEC status.
+
+### Security
+
+- Forged DNS responses could make the DNSSEC feature report `present` for a
+  domain whose data or proofs are not authentic, or `absent` for a signed
+  domain. An attacker needs to be on the network path or to control the
+  resolver. The flaws are described in two advisories of dnsdata-go:
+  [GHSA-vqf7-q9jr-wfpg](https://github.com/shigeya/dnsdata-go/security/advisories/GHSA-vqf7-q9jr-wfpg)
+  (data signed with a key that is not the zone's) and
+  [GHSA-5c39-w957-6m78](https://github.com/shigeya/dnsdata-go/security/advisories/GHSA-5c39-w957-6m78)
+  (denial and wildcard proofs). Affects v0.3.0 through v0.8.0, except with
+  `--dnssec-mode ad-only`, which does not use the verifier.
+- The third advisory published with them,
+  [GHSA-6wv8-78vc-m6m9](https://github.com/shigeya/dnsdata-go/security/advisories/GHSA-6wv8-78vc-m6m9)
+  (records supplied as text), does not affect mailsec-probe: it uses only the
+  network resolvers of dnsdata-go, and not the TTL of a validated answer.
+
+### Added
+
+- `SECURITY.md`: how to report a vulnerability.
+
+### Changed
+
+- `github.com/shigeya/dnsdata-go` v0.19.0 → v0.21.0. What a report can show
+  differently in validate mode:
+  - `unknown` or `misconfigured` instead of `absent`, for a domain below a
+    zone whose server sends an incomplete NSEC3 Opt-Out proof;
+  - `reason_code` `no-rrsig` where it was `no-matching-key`, for a Bogus
+    answer that only another zone has signed;
+  - a domain whose servers answer with upper-case letters in its name, which
+    could be `misconfigured`, is validated.
+- Documentation: the entry of 0.8.0 below says that the verdict with
+  `--dnssec-cut-discovery signer` is the same as with `label`. That holds for
+  the TXT queries mailsec-probe validates, but not for every query type of the
+  verifier; the changelog of dnsdata-go 0.21.0 names the two that differ.
+
 ## [0.8.0] — 2026-12-08
 
 The DNSSEC verifier can find zone cuts from the RRSIG signer names, and
