@@ -6,14 +6,52 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 Earlier releases are described in their
 [GitHub release notes](https://github.com/shigeya/mailsec-probe/releases).
 
-## [Unreleased]
+## [0.8.2] — 2026-12-27
+
+A security release: dnsdata-go moves from v0.21.0 to v0.22.0, which limits the
+work that DNS responses can ask of its DNSSEC validation. Truncated DNS answers
+are not used any more. The flags and the output format are unchanged; some
+domains can get a different DNSSEC status.
+
+### Security
+
+- DNS responses made for the purpose could keep a CPU busy for seconds, or for
+  minutes, in the DNSSEC validation of one domain, also past `--timeout`. The
+  owner of a probed domain can send them, and so can an attacker on the network
+  path or in control of the resolver. No wrong status came from it. The changelog
+  of [dnsdata-go 0.22.0](https://github.com/shigeya/dnsdata-go/blob/v0.22.0/CHANGELOG.md)
+  describes the flaws and the limits. Affects v0.3.0 through v0.8.1, except with
+  `--dnssec-mode ad-only`, which does not use the verifier.
 
 ### Fixed
 
-- With `--dns-server <ip>`, an answer that was truncated over TCP as well as
-  over UDP was used as if it were complete, so a record missing from it could
-  be reported as absent. The lookup now goes on to the next server, and is an
-  error when there is none.
+- A DNS answer marked as truncated, which may lack records, was used as if
+  it were complete. Over DoH (the default) the next provider is now asked,
+  and the lookup is an error when every provider truncates. Before, a record
+  missing from such an answer could be reported as absent, and the DNSSEC
+  feature could be `misconfigured` or `unknown`; as the verifier's cache is
+  shared, that could go on for the later domains of a batch run.
+- The same with `--dns-server <ip>`, for an answer truncated over TCP as well
+  as over UDP.
+
+### Changed
+
+- `github.com/shigeya/dnsdata-go` v0.21.0 → v0.22.0. What a report can show
+  differently in validate mode:
+  - a signed domain whose server makes its denial records anew for each query
+    is `present` where it could be `unknown`, and one whose alias has another
+    target in each answer is no longer `misconfigured` for that;
+  - a domain below a top-level domain that does not exist is `present`, with
+    the verdict `secure-nxdomain`, where it was `unknown`;
+  - `misconfigured`, with the new `reason_code` `sig-check-limit`, for a domain
+    whose validation takes more than 3,000 signature checks, and `no-matching-key`
+    for one signed only by a DNSKEY without the Zone Key flag or with a protocol
+    other than 3;
+  - `misconfigured`, with `ds-mismatch`, for a domain whose keys match only the
+    SHA-1 DS where its parent also has a SHA-256 one;
+  - `unknown` or `misconfigured` for a domain whose zone, or the zone it is
+    delegated from, uses more than 50 NSEC3 iterations, and for one whose server
+    or forwarder leaves out NSEC or NSEC3 records of a proof.
 
 ## [0.8.1] — 2026-12-26
 

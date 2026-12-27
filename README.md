@@ -342,9 +342,9 @@ the upstream operators rotating records.
 
 ## Phase
 
-Currently **Phase 3.0** (v0.8.1). The v0.8.1 release is a security
-release: it moves the DNSSEC verifier to
-[`dnsdata-go`](https://github.com/shigeya/dnsdata-go) v0.21.0. The v0.8.0
+Currently **Phase 3.0** (v0.8.2). The v0.8.2 and v0.8.1 releases are
+security releases: they move the DNSSEC verifier to
+[`dnsdata-go`](https://github.com/shigeya/dnsdata-go) v0.22.0. The v0.8.0
 release added `--dnssec-cut-discovery label|signer`, and the DNSSEC
 feature's details carry `reason_code` (why a delegation is insecure or
 bogus, e.g. `opt-out`), `cut_discovery`, `cut_fallback` and the
