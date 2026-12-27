@@ -395,6 +395,7 @@ together.
 #### SHOULD
 
 13. A pluggable cache layer (`WithCache(c Cache)`) so root/TLD DNSKEY can be reused across a batch run
+13a. Signatures that verified can be remembered across `Validate` calls (`WithVerifiedSignatures(*dnssec.VerifiedSignatures)`, which the caller creates and drops; off by default), so that a batch run makes the public-key computation for those its names share once. Every other check is made each time, and a signature remembered counts toward the limits, so the `Result` is the same with and without it, whatever was validated before. It holds signatures that verified only, at most 4,096, and none larger than DNSSEC allows (of more than 512 octets, or by a key of more than 1,027), which are computed each time; nothing but the verifier can add to it (dnsdata-go v0.23.0; not used by mailsec-probe)
 14. Streamable verification steps (`WithStepHandler(func(StepEvent))`) for verbose logging; events are delivered synchronously on the calling goroutine and never after `Validate` returns
 14a. Zone cuts can be found from the RRSIG signer names (`WithCutDiscovery(CutBySigner)`; the default `CutByLabel` asks for the DS at every label), so that the DS is asked for at the zone cuts only; the verdict and `Result.Chain` are the same as with the label walk (but for the two kinds of query the documentation of `CutBySigner` names; the TXT queries mailsec-probe validates are not among them), and a fallback to it is reported as a `cut-fallback` step (dnsdata-go v0.19.0)
 15. RR types accepted as `uint16` (compatible with miekg/dns)
