@@ -6,6 +6,15 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 Earlier releases are described in their
 [GitHub release notes](https://github.com/shigeya/mailsec-probe/releases).
 
+## [Unreleased]
+
+### Fixed
+
+- With `--dns-server <ip>`, an answer that was truncated over TCP as well as
+  over UDP was used as if it were complete, so a record missing from it could
+  be reported as absent. The lookup now goes on to the next server, and is an
+  error when there is none.
+
 ## [0.8.1] — 2026-12-26
 
 A security release: dnsdata-go moves from v0.19.0 to v0.21.0, which fixes

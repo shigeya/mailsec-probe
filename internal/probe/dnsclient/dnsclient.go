@@ -216,8 +216,13 @@ func (c *client) exchange(ctx context.Context, name string, qtype uint16) (*dns.
 		if err == nil && resp != nil && resp.Truncated {
 			// Retry over TCP per RFC 5966.
 			tresp, _, terr := tcp.ExchangeContext(dctx, m, server)
-			if terr == nil && tresp != nil {
+			if terr == nil && tresp != nil && !tresp.Truncated {
 				return tresp, nil
+			}
+			if terr == nil {
+				// Records may be missing from it, and a missing record
+				// must not be reported as absent.
+				terr = fmt.Errorf("dnsclient: %s: response for %s truncated over TCP too", server, name)
 			}
 			lastErr = terr
 			continue
