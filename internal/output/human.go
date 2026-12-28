@@ -39,11 +39,11 @@ func WriteHumanColored(w io.Writer, reports []signals.Report, c Colorizer) error
 				strings.ToUpper(f.Name),
 				colouredStatusCell(c, f.Status),
 				c.Dim(fmt.Sprintf("conf=%.2f", f.Confidence)),
-				detail,
+				escapeControls(detail),
 			)
 		}
 		for _, e := range rep.Errors {
-			fmt.Fprintf(w, "! %s\n", e)
+			fmt.Fprintf(w, "! %s\n", escapeControls(e))
 		}
 	}
 	return nil

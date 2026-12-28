@@ -38,8 +38,9 @@ func WriteTSV(w io.Writer, reports []signals.Report) error {
 	return nil
 }
 
-// sanitiseTSV replaces tab and newline characters with single spaces.
+// sanitiseTSV replaces tab and newline characters with single spaces and
+// escapes the other control characters.
 func sanitiseTSV(s string) string {
 	r := strings.NewReplacer("\t", " ", "\n", " ", "\r", " ")
-	return r.Replace(s)
+	return escapeControls(r.Replace(s))
 }
