@@ -37,6 +37,12 @@ type MXProbeResult struct {
 	DurationMs         int64
 }
 
+// reached reports whether the MX got as far as answering EHLO. If not, its
+// STARTTLS and its certificate are not known.
+func (r MXProbeResult) reached() bool {
+	return r.Connected && r.ConnectErr == ""
+}
+
 // Dialer probes one MX host. Implementations must respect ctx and
 // must close the underlying socket before returning.
 type Dialer interface {

@@ -11,7 +11,10 @@ package mtasts
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
+	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -216,6 +219,13 @@ func (p *Probe) runOne(ctx context.Context, domain string) signals.Feature {
 			Name: name, Status: st, Confidence: conf,
 			Reasons: reasons, Details: d, Signals: sigs,
 		}
+	case dnsPresent && httpErr != nil && !hasNoPolicy(httpErr):
+		// The policy was not read, so there may be one.
+		return signals.Feature{
+			Name: name, Status: signals.StatusUnknown, Confidence: 0,
+			Reasons: []string{"_mta-sts TXT advertised, but the HTTPS policy could not be fetched: " + httpErr.Error()},
+			Details: d, Signals: sigs,
+		}
 	case dnsPresent && !policyPresent:
 		return signals.Feature{
 			Name: name, Status: signals.StatusMisconfigured, Confidence: 0.85,
@@ -235,6 +245,15 @@ func (p *Probe) runOne(ctx context.Context, domain string) signals.Feature {
 			Details: d, Signals: sigs,
 		}
 	}
+}
+
+// hasNoPolicy reports whether err, from fetching the policy, shows that
+// there is none to be had: the policy host does not exist, or answered with
+// a certificate that is not valid for it (RFC 8461 §3.3).
+func hasNoPolicy(err error) bool {
+	var lookup *net.DNSError
+	var certificate *tls.CertificateVerificationError
+	return errors.As(err, &lookup) && lookup.IsNotFound || errors.As(err, &certificate)
 }
 
 // compareMXAgainstPolicy reports whether every host in actualHosts is

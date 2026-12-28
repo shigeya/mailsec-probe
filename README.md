@@ -204,7 +204,9 @@ The active probe:
 
 Active mode requires outbound TCP :25 to work. Many residential
 networks and CI runners block it; in those environments STARTTLS will
-come back as `UNKNOWN` and DANE will be `ABSENT` (no TLSA observable).
+come back as `UNKNOWN`, and so will DANE for a domain that publishes
+TLSA, as there is no certificate to compare. An MX that cannot be reached
+is never counted against the domain.
 
 ## DNS transport and DoH
 

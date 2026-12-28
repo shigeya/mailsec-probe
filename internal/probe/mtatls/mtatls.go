@@ -215,11 +215,10 @@ func (p *Probe) Run(ctx context.Context, domain string) []signals.Feature {
 
 	// Assemble STARTTLS feature.
 	startSummaries := make([]MXSummary, len(hosts))
-	allAccepted := true
-	anyConnect := false
+	allAccepted := true // of the MX reached
+	unreached := 0
 	for i := range hosts {
 		mxRes := mxResults[i]
-		anyConnect = anyConnect || mxRes.Connected
 		s := MXSummary{
 			Host:               mxRes.Host,
 			STARTTLSAdvertised: mxRes.STARTTLSAdvertised,
@@ -241,7 +240,10 @@ func (p *Probe) Run(ctx context.Context, domain string) []signals.Feature {
 			s.NotBefore = leaf.NotBefore.UTC().Format(time.RFC3339)
 			s.NotAfter = leaf.NotAfter.UTC().Format(time.RFC3339)
 		}
-		if !mxRes.STARTTLSAccepted {
+		switch {
+		case !mxRes.reached():
+			unreached++
+		case !mxRes.STARTTLSAccepted:
 			allAccepted = false
 		}
 		startSummaries[i] = s
@@ -250,14 +252,19 @@ func (p *Probe) Run(ctx context.Context, domain string) []signals.Feature {
 	startStatus := signals.StatusPresent
 	startConf := 0.9
 	startReasons := []string{}
-	if !anyConnect {
+	switch {
+	case unreached == len(hosts):
 		startStatus = signals.StatusUnknown
 		startConf = 0.1
 		startReasons = append(startReasons, "could not connect to any MX on :25 (firewall or upstream down)")
-	} else if !allAccepted {
+	case !allAccepted:
 		startStatus = signals.StatusMisconfigured
 		startReasons = append(startReasons, "not every MX supports STARTTLS")
-	} else {
+	case unreached > 0:
+		startStatus = signals.StatusUnknown
+		startConf = 0
+		startReasons = append(startReasons, fmt.Sprintf("could not connect to %d of %d MX on :25; the others accept STARTTLS", unreached, len(hosts)))
+	default:
 		startReasons = append(startReasons, fmt.Sprintf("all %d MX accept STARTTLS", len(hosts)))
 	}
 
@@ -271,7 +278,7 @@ func (p *Probe) Run(ctx context.Context, domain string) []signals.Feature {
 
 	// Assemble DANE feature.
 	daneResults := make([]DANEMXResult, len(hosts))
-	anyTLSA, allMatch, failed := false, true, 0
+	anyTLSA, allMatch, failed, unseen := false, true, 0, 0
 	for i, h := range hosts {
 		d := DANEMXResult{Host: h, Target: "_25._tcp." + h}
 		if tlsaErrs[i] != nil {
@@ -294,6 +301,11 @@ func (p *Probe) Run(ctx context.Context, domain string) []signals.Feature {
 			continue
 		}
 		anyTLSA = true
+		if !mxResults[i].reached() {
+			daneResults[i] = d
+			unseen++
+			continue
+		}
 		matchedIdx := matchTLSA(tlsaResults[i].Records, mxResults[i].PeerCertificates)
 		if matchedIdx >= 0 {
 			d.Matched = true
@@ -309,11 +321,16 @@ func (p *Probe) Run(ctx context.Context, domain string) []signals.Feature {
 	daneConf := 0.9
 	daneReasons := []string{}
 	switch {
-	case failed > 0 && (!anyTLSA || allMatch):
+	case failed+unseen > 0 && (!anyTLSA || allMatch):
 		// Nothing wrong was seen, but not every MX could be asked.
 		daneStatus = signals.StatusUnknown
 		daneConf = 0
-		daneReasons = append(daneReasons, fmt.Sprintf("TLSA lookup failed for %d of %d MX", failed, len(hosts)))
+		if failed > 0 {
+			daneReasons = append(daneReasons, fmt.Sprintf("TLSA lookup failed for %d of %d MX", failed, len(hosts)))
+		}
+		if unseen > 0 {
+			daneReasons = append(daneReasons, fmt.Sprintf("TLSA published, but could not connect to %d of %d MX on :25 to compare the certificate", unseen, len(hosts)))
+		}
 	case !anyTLSA:
 		daneReasons = append(daneReasons, "no TLSA records at any _25._tcp.<mx>")
 	case anyTLSA && allMatch:
