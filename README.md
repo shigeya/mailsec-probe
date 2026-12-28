@@ -81,7 +81,7 @@ Each feature returns a `Status` and a `Confidence` in `[0, 1]`:
 
 - `present`  — record was found and parses cleanly
 - `absent`   — no matching record was observed
-- `unknown`  — observation failed (network, timeout, NXDOMAIN ambiguity)
+- `unknown`  — observation failed (network, timeout, or a DNS failure such as SERVFAIL or REFUSED)
 - `misconfigured` — record exists but contradicts itself, lacks required tags, or weakens protection (e.g. SPF `+all`, MTA-STS `mode=none`)
 
 DKIM is the only feature where `absent` is heuristic: we can only
