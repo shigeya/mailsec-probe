@@ -6,6 +6,28 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 Earlier releases are described in their
 [GitHub release notes](https://github.com/shigeya/mailsec-probe/releases).
 
+## [Unreleased]
+
+### Security
+
+- The human and TSV formats write control characters in what a probed domain
+  publishes as `\DDD`. Before, they were written as they are. JSON is not
+  concerned. Affects every version through v0.8.2.
+
+### Fixed
+
+- DANE was always `absent` over DoH, the default. Affects v0.6.0 through
+  v0.8.2.
+- A DNS failure such as SERVFAIL or REFUSED was reported as an absent record.
+  The feature is now `unknown`.
+- A host that could not be reached was reported as `misconfigured`. STARTTLS,
+  DANE and MTA-STS are now `unknown` when an MX or the policy host does not
+  answer, unless something wrong was seen at another one. A policy host that
+  does not exist, or whose certificate is not valid, is still
+  `misconfigured`.
+- A TXT record with a tab or another unprintable octet was read wrongly, and a
+  null MX was reported as no MX records over DoH.
+
 ## [0.8.2] — 2026-12-27
 
 A security release: dnsdata-go moves from v0.21.0 to v0.22.0, which limits the
