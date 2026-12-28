@@ -174,16 +174,26 @@ func (p *Probe) runOne(ctx context.Context, domain string) signals.Feature {
 		if mxErr == nil && len(mxRes.Records) > 0 {
 			hosts := make([]string, 0, len(mxRes.Records))
 			for _, m := range mxRes.Records {
-				hosts = append(hosts, m.Host)
+				if m.Host != "" { // empty for a null MX (RFC 7505)
+					hosts = append(hosts, m.Host)
+				}
 			}
-			match := compareMXAgainstPolicy(hosts, d.Policy.MX)
-			match.Checked = true
-			d.MXMatch = &match
+			if len(hosts) > 0 {
+				match := compareMXAgainstPolicy(hosts, d.Policy.MX)
+				match.Checked = true
+				d.MXMatch = &match
+			}
 		}
 	}
 
 	// 4. Decide overall status.
 	switch {
+	case dnsErr != nil:
+		return signals.Feature{
+			Name: name, Status: signals.StatusUnknown, Confidence: 0,
+			Reasons: []string{"MTA-STS TXT lookup failed: " + dnsErr.Error()},
+			Details: d, Signals: sigs,
+		}
 	case dnsPresent && policyPresent:
 		mode := d.Policy.Mode
 		if mode == "" {

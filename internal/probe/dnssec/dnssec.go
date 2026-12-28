@@ -179,15 +179,31 @@ func (p *Probe) runADOnly(ctx context.Context, domain string) signals.Feature {
 			Details: d, Signals: sigs,
 		}
 	case d.HasDS:
+		reason := "DS present in parent zone (AD bit not set; resolver may not validate)"
+		if txtErr != nil {
+			reason = "DS present in parent zone (TXT lookup failed: " + txtErr.Error() + ")"
+		}
 		return signals.Feature{
 			Name: name, Status: signals.StatusPresent, Confidence: 0.85,
-			Reasons: []string{"DS present in parent zone (AD bit not set; resolver may not validate)"},
+			Reasons: []string{reason},
 			Details: d, Signals: sigs,
 		}
 	case d.ADBitOnTXT:
 		return signals.Feature{
 			Name: name, Status: signals.StatusPresent, Confidence: 0.7,
 			Reasons: []string{"AD bit set on TXT response (no DS observed)"},
+			Details: d, Signals: sigs,
+		}
+	case txtErr != nil:
+		return signals.Feature{
+			Name: name, Status: signals.StatusUnknown, Confidence: 0,
+			Reasons: []string{"no DS in parent, but the TXT lookup failed: " + txtErr.Error()},
+			Details: d, Signals: sigs,
+		}
+	case dsErr != nil:
+		return signals.Feature{
+			Name: name, Status: signals.StatusUnknown, Confidence: 0,
+			Reasons: []string{"no AD bit on TXT, but the DS lookup failed: " + dsErr.Error()},
 			Details: d, Signals: sigs,
 		}
 	default:

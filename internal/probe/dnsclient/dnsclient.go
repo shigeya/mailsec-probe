@@ -22,7 +22,9 @@ import (
 // DNS TXT records made of multiple character-strings, those strings are
 // joined (per RFC 6376 / 7208 reassembly rules) into a single record.
 // AD is true if the response had the AD (Authenticated Data) bit set,
-// indicating the resolver verified DNSSEC.
+// indicating the resolver verified DNSSEC. RCode is NOERROR or NXDOMAIN;
+// any other response code makes the lookup an error ([ErrResponseCode]).
+// The same holds for MXResult and TLSAResult.
 type TXTResult struct {
 	Records []string
 	AD      bool
@@ -127,7 +129,12 @@ func (c *client) LookupTXT(ctx context.Context, name string) (TXTResult, error) 
 	}
 	for _, rr := range msg.Answer {
 		if t, ok := rr.(*dns.TXT); ok {
-			out.Records = append(out.Records, strings.Join(t.Txt, ""))
+			joined := strings.Join(t.Txt, "")
+			// miekg/dns holds the strings in presentation form.
+			if octets, ok := unescapeText(joined); ok {
+				joined = octets
+			}
+			out.Records = append(out.Records, joined)
 		}
 	}
 	return out, nil
@@ -211,12 +218,18 @@ func (c *client) exchange(ctx context.Context, name string, qtype uint16) (*dns.
 	for _, server := range c.servers {
 		resp, _, err := udp.ExchangeContext(dctx, m, server)
 		if err == nil && resp != nil && !resp.Truncated {
+			if lastErr = checkRCode(resp.Rcode, name, qtype); lastErr != nil {
+				continue
+			}
 			return resp, nil
 		}
 		if err == nil && resp != nil && resp.Truncated {
 			// Retry over TCP per RFC 5966.
 			tresp, _, terr := tcp.ExchangeContext(dctx, m, server)
 			if terr == nil && tresp != nil && !tresp.Truncated {
+				if lastErr = checkRCode(tresp.Rcode, name, qtype); lastErr != nil {
+					continue
+				}
 				return tresp, nil
 			}
 			if terr == nil {

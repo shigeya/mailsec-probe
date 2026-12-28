@@ -31,13 +31,25 @@ func NewDoH(c DoHResolver) Client {
 // dohClient adapts the dnsdata-go resolver surface to the typed
 // [Client] interface used by every probe. Wire-level decoding lives
 // in dnsdata-go; this layer only re-shapes the presentation strings
-// (and the cached TLSA handler) into the structs probes consume.
+// into the structs probes consume.
 type dohClient struct {
 	r DoHResolver
 }
 
+// resolve asks for name and turns a failure response code into an error.
+func (c *dohClient) resolve(ctx context.Context, name string, qtype uint16) (resolver.Response, error) {
+	resp, err := c.r.Resolve(ctx, name, qtype)
+	if err != nil {
+		return resolver.Response{}, err
+	}
+	if err := checkRCode(int(resp.RCode), name, qtype); err != nil {
+		return resolver.Response{}, err
+	}
+	return resp, nil
+}
+
 func (c *dohClient) LookupTXT(ctx context.Context, name string) (TXTResult, error) {
-	resp, err := c.r.Resolve(ctx, name, types.TypeTXT)
+	resp, err := c.resolve(ctx, name, types.TypeTXT)
 	if err != nil {
 		return TXTResult{}, err
 	}
@@ -62,7 +74,7 @@ func (c *dohClient) LookupTXT(ctx context.Context, name string) (TXTResult, erro
 }
 
 func (c *dohClient) LookupMX(ctx context.Context, name string) (MXResult, error) {
-	resp, err := c.r.Resolve(ctx, name, types.TypeMX)
+	resp, err := c.resolve(ctx, name, types.TypeMX)
 	if err != nil {
 		return MXResult{}, err
 	}
@@ -84,7 +96,7 @@ func (c *dohClient) LookupMX(ctx context.Context, name string) (MXResult, error)
 }
 
 func (c *dohClient) LookupTLSA(ctx context.Context, name string) (TLSAResult, error) {
-	resp, err := c.r.Resolve(ctx, name, types.TypeTLSA)
+	resp, err := c.resolve(ctx, name, types.TypeTLSA)
 	if err != nil {
 		return TLSAResult{}, err
 	}
@@ -96,22 +108,24 @@ func (c *dohClient) LookupTLSA(ctx context.Context, name string) (TLSAResult, er
 		if rr.Type != types.TypeTLSA {
 			continue
 		}
-		h, ok := rr.Handler().(*zone.TLSA)
-		if !ok {
+		// Parsed here and not through rr.Handler(), which finds a TLSA
+		// only when the process has filled zone.DefaultRegistry.
+		h, err := zone.ParseTLSA(rr, rr.Value)
+		if err != nil {
 			continue
 		}
 		out.Records = append(out.Records, TLSARecord{
 			Usage:        h.Usage,
 			Selector:     h.Selector,
 			MatchingType: h.MatchingType,
-			Data:         append([]byte(nil), h.CertificateAssociationData...),
+			Data:         h.CertificateAssociationData,
 		})
 	}
 	return out, nil
 }
 
 func (c *dohClient) HasDS(ctx context.Context, name string) (bool, error) {
-	resp, err := c.r.Resolve(ctx, name, types.TypeDS)
+	resp, err := c.resolve(ctx, name, types.TypeDS)
 	if err != nil {
 		return false, err
 	}
@@ -124,8 +138,9 @@ func (c *dohClient) HasDS(ctx context.Context, name string) (bool, error) {
 }
 
 // decodeTXTPresentation reverses dnsdata-go's TXT presentation form
-// (`"foo" "bar"` — each character-string quoted with `"` / `\` escaped
-// and space-separated) into a single concatenated string. Matches the
+// (`"foo" "bar"` — each character-string quoted and space-separated,
+// with `"` / `\` escaped and unprintable octets written as `\DDD`) into
+// a single concatenated string. Matches the
 // joining policy used by the UDP/TCP client at dnsclient.go (Records
 // holds one entry per TXT RR, with multiple character-strings glued
 // together per RFC 6376 §3.2 / RFC 7208 §3.3 reassembly).
@@ -146,22 +161,21 @@ func decodeTXTPresentation(s string) (string, bool) {
 			return "", false
 		}
 		i++ // consume opening quote
+		start := i
 		for i < len(s) && s[i] != '"' {
-			c := s[i]
-			if c == '\\' {
-				if i+1 >= len(s) {
-					return "", false
-				}
-				c = s[i+1]
-				i += 2
-			} else {
-				i++
+			if s[i] == '\\' {
+				i++ // the escaped character is never the closing quote
 			}
-			out.WriteByte(c)
+			i++
 		}
-		if i >= len(s) || s[i] != '"' {
+		if i >= len(s) {
 			return "", false
 		}
+		text, ok := unescapeText(s[start:i])
+		if !ok {
+			return "", false
+		}
+		out.WriteString(text)
 		i++ // consume closing quote
 	}
 	return out.String(), true
@@ -169,7 +183,8 @@ func decodeTXTPresentation(s string) (string, bool) {
 
 // decodeMXPresentation parses `"<preference> <exchange>"` (with the
 // exchange always emitted as a fully-qualified name with trailing dot
-// by dnsdata-go).
+// by dnsdata-go). The root as the exchange, which is how a null MX
+// (RFC 7505) is written, gives an empty Host.
 func decodeMXPresentation(s string) (MX, bool) {
 	sp := strings.IndexByte(s, ' ')
 	if sp <= 0 || sp == len(s)-1 {
@@ -180,12 +195,11 @@ func decodeMXPresentation(s string) (MX, bool) {
 		return MX{}, false
 	}
 	host := strings.TrimSpace(s[sp+1:])
-	host = strings.TrimSuffix(host, ".")
 	if host == "" {
 		return MX{}, false
 	}
 	return MX{
-		Host:       host,
+		Host:       strings.TrimSuffix(host, "."),
 		Preference: uint16(pref),
 	}, true
 }

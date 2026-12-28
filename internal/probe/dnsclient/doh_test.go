@@ -24,7 +24,8 @@ func (f *fakeDoH) Resolve(_ context.Context, name string, qtype uint16) (resolve
 
 func newDoHClient(t *testing.T, fn func(name string, qtype uint16) (resolver.Response, error)) Client {
 	t.Helper()
-	zone.RegisterHandlers()
+	// Nothing is registered in zone.DefaultRegistry here, as in the
+	// shipped binary: the client must decode without it.
 	return NewDoH(&fakeDoH{respond: fn})
 }
 
@@ -142,7 +143,7 @@ func TestDoHClient_LookupMX_OrdersByPresentation(t *testing.T) {
 	}
 }
 
-func TestDoHClient_LookupTLSA_DecodesViaHandler(t *testing.T) {
+func TestDoHClient_LookupTLSA_DecodesWithoutRegistry(t *testing.T) {
 	hexData := "abcd1234"
 	want, _ := hex.DecodeString(hexData)
 	c := newDoHClient(t, func(_ string, _ uint16) (resolver.Response, error) {
@@ -211,6 +212,10 @@ func TestDecodeTXTPresentation(t *testing.T) {
 		{`"foo" "bar"`, "foobar", true},
 		{`"a\"b"`, `a"b`, true},
 		{`"a\\b"`, `a\b`, true},
+		{`"v=DMARC1;\009p=reject"`, "v=DMARC1;\tp=reject", true},
+		{`"\255\000"`, "\xff\x00", true},
+		{`"\256"`, "", false},
+		{`"\09"`, "", false},
 		{`unquoted`, "", false},
 		{`"unterminated`, "", false},
 		{``, "", true},
@@ -231,7 +236,7 @@ func TestDecodeMXPresentation(t *testing.T) {
 		ok       bool
 	}{
 		{"10 mail.example.com.", 10, "mail.example.com", true},
-		{"0 .", 0, "", false}, // empty exchange after trimming dot
+		{"0 .", 0, "", true}, // null MX (RFC 7505), as the UDP client gives it
 		{"abc mail.example.com.", 0, "", false},
 		{"10", 0, "", false},
 	}

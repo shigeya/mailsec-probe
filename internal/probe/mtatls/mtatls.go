@@ -271,13 +271,13 @@ func (p *Probe) Run(ctx context.Context, domain string) []signals.Feature {
 
 	// Assemble DANE feature.
 	daneResults := make([]DANEMXResult, len(hosts))
-	anyTLSA, allMatch := false, true
+	anyTLSA, allMatch, failed := false, true, 0
 	for i, h := range hosts {
 		d := DANEMXResult{Host: h, Target: "_25._tcp." + h}
 		if tlsaErrs[i] != nil {
 			d.LookupErr = tlsaErrs[i].Error()
 			daneResults[i] = d
-			allMatch = false
+			failed++
 			continue
 		}
 		d.NumRecords = len(tlsaResults[i].Records)
@@ -309,6 +309,11 @@ func (p *Probe) Run(ctx context.Context, domain string) []signals.Feature {
 	daneConf := 0.9
 	daneReasons := []string{}
 	switch {
+	case failed > 0 && (!anyTLSA || allMatch):
+		// Nothing wrong was seen, but not every MX could be asked.
+		daneStatus = signals.StatusUnknown
+		daneConf = 0
+		daneReasons = append(daneReasons, fmt.Sprintf("TLSA lookup failed for %d of %d MX", failed, len(hosts)))
 	case !anyTLSA:
 		daneReasons = append(daneReasons, "no TLSA records at any _25._tcp.<mx>")
 	case anyTLSA && allMatch:

@@ -207,12 +207,12 @@ func (p *Probe) runOne(ctx context.Context, domain string) signals.Feature {
 	_ = g.Wait()
 
 	var (
-		mu       sync.Mutex
-		sigs     []signals.Signal
-		tried    []string
-		found    []string
-		keys     []Key
-		anyFatal bool
+		mu     sync.Mutex
+		sigs   []signals.Signal
+		tried  []string
+		found  []string
+		keys   []Key
+		failed int
 	)
 	for _, r := range results {
 		tried = append(tried, r.selector)
@@ -220,7 +220,7 @@ func (p *Probe) runOne(ctx context.Context, domain string) signals.Feature {
 		sigs = append(sigs, r.sig)
 		mu.Unlock()
 		if !r.sig.OK {
-			anyFatal = true // network-level failure
+			failed++ // no answer, or one with a failure response code
 			continue
 		}
 		if r.hit {
@@ -283,37 +283,32 @@ func (p *Probe) runOne(ctx context.Context, domain string) signals.Feature {
 			Details:    d,
 			Signals:    sigs,
 		}
-	case anyFatal && len(found) == 0:
-		// We had network errors; can't say absent with confidence.
-		// If at least most lookups succeeded we still report absent.
-		successCount := 0
-		for _, r := range results {
-			if r.sig.OK {
-				successCount++
-			}
+	case failed*2 > len(results):
+		// Can't say absent with confidence. When at least half of the
+		// lookups succeeded we still do, and say how many failed.
+		return signals.Feature{
+			Name:       name,
+			Status:     signals.StatusUnknown,
+			Confidence: 0.2,
+			Reasons:    []string{fmt.Sprintf("too many selector lookups failed (%d of %d)", failed, len(results))},
+			Details:    d,
+			Signals:    sigs,
 		}
-		if successCount < len(results)/2 {
-			return signals.Feature{
-				Name:       name,
-				Status:     signals.StatusUnknown,
-				Confidence: 0.2,
-				Reasons:    []string{"too many selector lookups failed"},
-				Details:    d,
-				Signals:    sigs,
-			}
-		}
-		fallthrough
 	default:
+		reasons := []string{
+			fmt.Sprintf("no DKIM key at any of %d known selectors", len(tried)-failed),
+			"absence is heuristic — domain may use an unknown selector",
+		}
+		if failed > 0 {
+			reasons = append(reasons, fmt.Sprintf("%d of %d selector lookups failed", failed, len(results)))
+		}
 		return signals.Feature{
 			Name:       name,
 			Status:     signals.StatusAbsent,
 			Confidence: 0.5,
-			Reasons: []string{
-				fmt.Sprintf("no DKIM key at any of %d known selectors", len(tried)),
-				"absence is heuristic — domain may use an unknown selector",
-			},
-			Details: d,
-			Signals: sigs,
+			Reasons:    reasons,
+			Details:    d,
+			Signals:    sigs,
 		}
 	}
 }
