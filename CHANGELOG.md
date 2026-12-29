@@ -6,10 +6,22 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 Earlier releases are described in their
 [GitHub release notes](https://github.com/shigeya/mailsec-probe/releases).
 
-## [Unreleased]
+## [0.9.0] — 2026-12-29
+
+A security release: dnsdata-go moves from v0.22.0 to v0.24.0, whose DNSSEC
+validation no longer uses a key that its zone has revoked, and what a probed
+domain publishes can no longer send control characters to the terminal. A
+lookup that fails, and a host that cannot be reached, are `unknown` and no
+longer reported as a fact about the domain, hence a minor release. The flags
+and the output format are unchanged.
 
 ### Security
 
+- The DNSSEC status of a domain could be `present` for data signed with a key
+  that the zone has revoked but still publishes. The changelog of
+  [dnsdata-go 0.24.0](https://github.com/shigeya/dnsdata-go/blob/v0.24.0/CHANGELOG.md)
+  and its security advisory describe the flaw. Affects v0.3.0 through v0.8.2,
+  except with `--dnssec-mode ad-only`, which does not use the verifier.
 - The human and TSV formats write control characters in what a probed domain
   publishes as `\DDD`. Before, they were written as they are. JSON is not
   concerned. Affects every version through v0.8.2.
@@ -27,6 +39,11 @@ Earlier releases are described in their
   `misconfigured`.
 - A TXT record with a tab or another unprintable octet was read wrongly, and a
   null MX was reported as no MX records over DoH.
+
+### Changed
+
+- `github.com/shigeya/dnsdata-go` v0.22.0 → v0.24.0. In validate mode, a
+  domain whose only valid signatures are by a revoked key is `misconfigured`.
 
 ## [0.8.2] — 2026-12-27
 
