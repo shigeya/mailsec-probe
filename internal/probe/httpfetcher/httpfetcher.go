@@ -23,8 +23,23 @@ type Fetcher interface {
 	Head(ctx context.Context, url string) (status int, err error)
 }
 
-// New returns a Fetcher backed by net/http with TLS 1.2+ enforced.
+// New returns a Fetcher backed by net/http with TLS 1.2+ enforced. It
+// follows redirects.
 func New(timeout time.Duration, userAgent string) Fetcher {
+	return newFetcher(timeout, userAgent)
+}
+
+// NewNoRedirect is [New] without following redirects: the status and the
+// body of a redirect are returned like those of any other response.
+func NewNoRedirect(timeout time.Duration, userAgent string) Fetcher {
+	f := newFetcher(timeout, userAgent)
+	f.client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	return f
+}
+
+func newFetcher(timeout time.Duration, userAgent string) *fetcher {
 	if userAgent == "" {
 		userAgent = DefaultUserAgent
 	}

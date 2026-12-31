@@ -3,6 +3,7 @@
 //  1. A TXT record at _mta-sts.<domain> advertises a policy ID.
 //  2. The policy itself is fetched over HTTPS from
 //     https://mta-sts.<domain>/.well-known/mta-sts.txt
+//     without following redirects (RFC 8461 §3.3).
 //
 // The TXT publishes the policy id and version. The HTTPS body is a
 // key/value document (one per line) with mode, mx, and max_age.
@@ -45,7 +46,7 @@ type Probe struct {
 func New(d dnsclient.Client, includeRaw bool) *Probe {
 	return &Probe{
 		DNS:        d,
-		HTTP:       httpfetcher.New(8*time.Second, ""),
+		HTTP:       httpfetcher.NewNoRedirect(8*time.Second, ""),
 		IncludeRaw: includeRaw,
 	}
 }
@@ -343,9 +344,9 @@ func parsePolicy(body string) Policy {
 }
 
 // NewHTTPFetcher is kept for backwards-compatible callers; new code
-// should call httpfetcher.New directly.
+// should call httpfetcher.NewNoRedirect directly.
 //
-// Deprecated: use httpfetcher.New.
+// Deprecated: use httpfetcher.NewNoRedirect.
 func NewHTTPFetcher(timeout time.Duration, ua string) HTTPFetcher {
-	return httpfetcher.New(timeout, ua)
+	return httpfetcher.NewNoRedirect(timeout, ua)
 }
