@@ -6,7 +6,11 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 Earlier releases are described in their
 [GitHub release notes](https://github.com/shigeya/mailsec-probe/releases).
 
-## [Unreleased]
+## [0.10.0] — 2026-12-31
+
+An MTA-STS policy behind a redirect does not count any more, and dnsdata-go
+moves from v0.24.0 to v0.25.0. The status of some domains can change, hence a
+minor release. The flags and the output format are unchanged.
 
 ### Fixed
 
@@ -14,6 +18,14 @@ Earlier releases are described in their
   domain. Redirects are not followed any more, as RFC 8461 §3.3 requires: with
   a `_mta-sts` TXT record such a domain is `misconfigured`, not `present`, and
   the details have the HTTP status. Affects every version through v0.9.0.
+
+### Changed
+
+- `github.com/shigeya/dnsdata-go` v0.24.0 → v0.25.0. In validate mode, a
+  signature that expires more than 68 years from now is not valid, and records
+  that are malformed or not of class IN take no part in the validation. The
+  [changelog of dnsdata-go](https://github.com/shigeya/dnsdata-go/blob/v0.25.0/CHANGELOG.md)
+  has the details.
 
 ## [0.9.0] — 2026-12-29
 

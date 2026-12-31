@@ -33,7 +33,7 @@ import (
 )
 
 // Version is overwritten at build time via -ldflags.
-var Version = "0.9.0"
+var Version = "0.10.0"
 
 // Exit codes:
 //
