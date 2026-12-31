@@ -6,6 +6,15 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 Earlier releases are described in their
 [GitHub release notes](https://github.com/shigeya/mailsec-probe/releases).
 
+## [Unreleased]
+
+### Fixed
+
+- An MTA-STS policy behind an HTTP redirect was read and reported as that of the
+  domain. Redirects are not followed any more, as RFC 8461 §3.3 requires: with
+  a `_mta-sts` TXT record such a domain is `misconfigured`, not `present`, and
+  the details have the HTTP status. Affects every version through v0.9.0.
+
 ## [0.9.0] — 2026-12-29
 
 A security release: dnsdata-go moves from v0.22.0 to v0.24.0, whose DNSSEC
